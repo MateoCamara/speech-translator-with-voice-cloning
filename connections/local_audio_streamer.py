@@ -28,7 +28,6 @@ class LocalAudioStreamer:
             self.input_queue.put(indata.copy())
             if not self.output_queue.empty():
                 outdata[:] = self.output_queue.get()[:, np.newaxis]
-                # print("Hay datos en la cola")
 
         logger.debug("Available devices:")
         if INPUT_DEVICES is not None:

@@ -8,12 +8,8 @@ from threading import Event
 import torch
 import nltk
 from rich.console import Console
-# import wandb
 
 from debug_configuration import USE_COMPLETION_LLM
-
-# Initialize wandb project
-# wandb.init(project="latency-tests", mode="online")
 
 # Ensure necessary NLTK resources are available
 try:
@@ -32,7 +28,6 @@ os.environ["TORCHINDUCTOR_CACHE_DIR"] = os.path.join(CURRENT_DIR, "tmp")
 console = Console()
 logging.getLogger("numba").setLevel(logging.WARNING)  # Reduce numba logs
 
-# Import only the necessary argument classes
 from utils.thread_manager import ThreadManager
 
 # ---------------- Configuration Loading ----------------
@@ -58,12 +53,12 @@ def process_gen_params(params):
     gen_kwargs = {}
     for key, value in params.items():
         if key.startswith("gen_"):
-            # Remover el prefijo "gen_" y agregar al diccionario de gen_kwargs
+            # Strip the "gen_" prefix and collect the value into gen_kwargs
             new_key = key[4:]
             gen_kwargs[new_key] = value
         else:
             base_params[key] = value
-    # Agregar el diccionario de gen_kwargs a los parámetros base
+    # Add the gen_kwargs dictionary to the base parameters
     base_params["gen_kwargs"] = gen_kwargs
     return base_params
 
@@ -193,7 +188,6 @@ def main():
     except KeyboardInterrupt:
         pipeline_manager.stop()
 
-# ---------------- Unit Tests ----------------
-# Run tests by passing "test" as a command line argument.
+
 if __name__ == "__main__":
     main()
