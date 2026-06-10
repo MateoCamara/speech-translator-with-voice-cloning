@@ -1,7 +1,22 @@
-__pycache__
-tmp
-cache
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Pipeline runtime artifacts
+tmp/
+cache/
+tests/
 /wandb/
 /metrics/
+
+# Editors / IDEs
 /.cursor/
 /.idea/
+/.vscode/

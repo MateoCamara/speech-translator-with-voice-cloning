@@ -1,9 +1,11 @@
+# Core pipeline dependencies.
+#
+# NOTE: MeloTTS is intentionally NOT listed here. It is not reliably
+# pip-installable from PyPI; install it separately into the same environment
+# following the README (the MeloTTS-Windows fork).
 nltk==3.9.1
 torch==2.4.0
 sounddevice==0.5.0
-ChatTTS>=0.1.1
-funasr>=1.1.6
-modelscope>=1.17.1
 openai>=1.40.1
 transformers
 librosa

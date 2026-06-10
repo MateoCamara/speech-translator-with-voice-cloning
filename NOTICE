@@ -1,0 +1,18 @@
+Real-Time Speech Translator with Voice Cloning
+
+This project is a derivative work of "speech-to-speech" by the Hugging Face Inc.
+team (https://github.com/huggingface/speech-to-speech), used under the Apache
+License, Version 2.0. The original copyright notice is retained in the LICENSE
+file:
+
+    Copyright [2024] [The HuggingFace Inc. team]
+
+Modifications © 2025 Mateo Cámara (Universidad Politécnica de Madrid).
+
+The modifications adapt the upstream real-time speech-to-speech pipeline into a
+speech translation system with voice cloning (VAD → STT → LLM correction → LLM
+translation → MeloTTS).
+
+This software also relies on third-party components distributed under their own
+licenses, including (non-exhaustively) Silero VAD, Distil-Whisper and MeloTTS.
+See the README for attributions and citations.
