@@ -25,7 +25,7 @@ The system architecture follows a modular and scalable approach, designed for re
 - [Whisper](https://huggingface.co/docs/transformers/en/model_doc/whisper). Implemented with Whisper, a robust multilingual model for voice transcription. Whisper converts the audio signal into text with high accuracy, handling different accents and noise levels. This module is critical to maintaining content integrity throughout the translation pipeline.
 
 **LLM**
-- Two [LLaMA 3.3-70B](https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct) models are used in the pipeline. The first LLM acts as a contextual buffer, correcting STT errors and ensuring that phrases are complete before translation. The second LLM is dedicated exclusively to translation, ensuring that the original message remains faithful in the target language.
+- The pipeline uses an OpenAI-compatible chat API for two roles. The first call acts as a contextual buffer, correcting STT errors and ensuring phrases are complete before translation (enabled with `USE_COMPLETION_LLM`). The second call is dedicated exclusively to translation, keeping the original message faithful in the target language. By default both run on OpenAI's **gpt-4o-mini**; pointing `api_base_url` at a compatible endpoint such as [novita.ai](https://novita.ai) lets you swap in a model like [LLaMA 3.3-70B](https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct) without changing code (see *Additional Details*).
 
 **TTS**
 - [MeloTTS](https://github.com/myshell-ai/MeloTTS). Uses MeloTTS to generate natural voice synthesis that mimics the original speaker's vocal identity. This module enables the playback of the translated voice in a consistent and natural manner, providing an immersive experience when using the system.
@@ -35,8 +35,8 @@ The system architecture follows a modular and scalable approach, designed for re
 Clone the repository:
 
 ```
-git clone <repository_url>
-cd <repository_name>
+git clone https://github.com/MateoCamara/speech-translator-with-voice-cloning.git
+cd speech-translator-with-voice-cloning
 ```
 
 Create a conda environment and install requirements:
@@ -89,8 +89,8 @@ To clone your voice, follow the instructions provided in [MeloTTS repository](ht
 
 **Whisper STT Handler**  
 - **model_name:** The name of the Whisper model used for speech-to-text transcription.  
-- **device:** The hardware device used for model execution (e.g., cuda for GPU acceleration).  
-- **torch_dtype:** The data type used in PyTorch (e.g., float16).  
+- **device:** The hardware device for model execution. Use `auto` (recommended) to pick CUDA when available and fall back to CPU, or set `cuda`/`cpu`/`mps` explicitly.  
+- **torch_dtype:** The data type used in PyTorch (e.g., float16). It is automatically downgraded to float32 on CPU.  
 - **gen_max_new_tokens:** The maximum number of tokens that can be generated during transcription.  
 - **gen_num_beams:** The number of beams used in beam search during the generation process.  
 - **gen_return_timestamps:** Indicates whether timestamps should be returned with the transcription.  
@@ -100,17 +100,10 @@ To clone your voice, follow the instructions provided in [MeloTTS repository](ht
 ---
 
 **Language Model Handler**  
-- **model_name:** The name of the language model used for translation or text generation.  
-- **device:** The hardware device for running the model (e.g., cuda).  
-- **torch_dtype:** The data type setting for PyTorch computations (e.g., float16).  
-- **user_role:** Describes the role of the user in the conversation (in English).  
-- **init_chat_role:** The initial role assigned to the chat agent (e.g., translator in Spanish).  
-- **init_chat_prompt:** The prompt that sets up the chat behavior, instructing the assistant to translate exactly what the user says from English to Spanish, with no additional commentary.  
-- **gen_max_new_tokens:** The maximum number of tokens to generate in a response.  
-- **gen_min_new_tokens:** The minimum number of tokens required for the generated response.  
-- **gen_temperature:** Controls randomness in generation; a lower value makes the output more deterministic.  
-- **gen_do_sample:** A flag that indicates if sampling should be used during generation.  
-- **chat_size:** The number of previous messages retained in the conversation context.
+- **model_name:** The chat model used for sentence completion and translation. Default `gpt-4o-mini` (OpenAI). When using another OpenAI-compatible endpoint, set this to that provider's model id (e.g. a LLaMA 3.3 id on novita.ai).  
+- **api_base_url:** Base URL of the OpenAI-compatible API. `null` uses OpenAI's default endpoint; set it to e.g. `https://api.novita.ai/v3/openai` to use another provider.  
+- **api_key_env:** Name of the environment variable that holds the API key (default `OPENAI_API_KEY`).  
+- **target_language:** The language to translate into, written in English (e.g. `spanish`, `french`). Defaults to `spanish` (English → Spanish).
 
 ---
 
@@ -128,7 +121,7 @@ To clone your voice, follow the instructions provided in [MeloTTS repository](ht
 ---
 
 **DEBUG_LOGGING**  
-- **DEBUG_LOGGING:** Enables logging in wandb for debugging purposes.
+- **DEBUG_LOGGING:** When enabled, appends the STT transcriptions and translations to text files under `tests/latency/` for offline inspection.
 
 ---
 
@@ -158,13 +151,28 @@ To clone your voice, follow the instructions provided in [MeloTTS repository](ht
 
 ---
 
-## Additional Details:  
+## Additional Details
 
-This code uses the OpenAI API, specifically the GPT-4 mini model, for convenience due to the number of users. However, other services can also be used. In our case, we have tested **novita.ai**, which, using the same Python functionality, allows running the LLaMA 3.3 model. Currently, if you set the **OPENAI_API_KEY** as an environment variable, everything works seamlessly.
+By default the language model runs on OpenAI's **gpt-4o-mini**, chosen for convenience given the number of users. The backend is any OpenAI-compatible chat API, so other providers work without code changes. For example, to run **LLaMA 3.3** through [novita.ai](https://novita.ai), edit the `language_model_handler` section of `config.json`:
+
+```json
+"language_model_handler": {
+    "model_name": "meta-llama/llama-3.3-70b-instruct",
+    "api_base_url": "https://api.novita.ai/v3/openai",
+    "api_key_env": "NOVITA_API_KEY",
+    "target_language": "spanish"
+}
+```
+
+and export the matching key (here `NOVITA_API_KEY`). With the defaults (`api_base_url: null`, `api_key_env: OPENAI_API_KEY`), simply exporting **OPENAI_API_KEY** is enough.
 
 ## Zoom Integration
 
 To stream audio via Zoom or Bluetooth, we recommend installing **VB-Audio Virtual Cable**. This tool lets you route the audio output from your speakers directly into your video conferencing session, or vice versa, capturing audio from the conferencing session, translating it, and automatically sending it to your speakers. After installing, update the `debug_configurations` file accordingly by adjusting `INPUT_DEVICES` and `OUTPUT_DEVICES` to ensure proper audio routing. These instructions apply specifically to Windows systems.
+
+## License
+
+This project is licensed under the **Apache License 2.0** (see `LICENSE`). It is a derivative work of Hugging Face's [speech-to-speech](https://github.com/huggingface/speech-to-speech); the original copyright and a summary of the modifications are recorded in `NOTICE`.
 
 ## Citations
 
