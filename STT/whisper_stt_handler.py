@@ -1,11 +1,11 @@
-import time
+import os
 import logging
 import torch
-# import wandb
 from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
 from baseHandler import BaseHandler
 from rich.console import Console
 from debug_configuration import DEBUG_LOGGING
+from utils.utils import resolve_device, resolve_dtype
 
 logger = logging.getLogger(__name__)
 console = Console()
@@ -19,14 +19,16 @@ class WhisperSTTHandler(BaseHandler):
     def setup(
         self,
         model_name="distil-whisper/distil-large-v3",  # or "openai/whisper-large-v3-turbo"
-        device="cuda",
+        device="auto",
         torch_dtype="float16",
         compile_mode=None,
         language=None,
         gen_kwargs={},
     ):
-        self.device = device
-        self.torch_dtype = getattr(torch, torch_dtype)
+        # "auto" resolves to CUDA when available, else CPU; float16 is
+        # downgraded to float32 on CPU so the handler works without a GPU.
+        self.device = resolve_device(device)
+        self.torch_dtype = resolve_dtype(torch_dtype, self.device)
         self.compile_mode = compile_mode
         self.gen_kwargs = gen_kwargs.copy()
         self.start_language = language
@@ -38,7 +40,7 @@ class WhisperSTTHandler(BaseHandler):
         self.processor = AutoProcessor.from_pretrained(model_name)
         self.model = AutoModelForSpeechSeq2Seq.from_pretrained(
             model_name, torch_dtype=self.torch_dtype
-        ).to(device)
+        ).to(self.device)
 
         # Compile model if mode is provided
         if self.compile_mode:
@@ -82,7 +84,6 @@ class WhisperSTTHandler(BaseHandler):
 
     def process(self, spoken_prompt):
         print("Inferring Whisper...")
-        start_time = time.time()
 
         input_features = self.prepare_model_inputs(spoken_prompt)
         pred_ids = self.model.generate(input_features, **self.gen_kwargs)
@@ -99,11 +100,9 @@ class WhisperSTTHandler(BaseHandler):
         if self.start_language == "auto":
             language_code += "-auto"
 
-        latency = time.time() - start_time
-
         if DEBUG_LOGGING:
-            # wandb.log({"Whisper_latency": latency})
-            with open("./tests/latency/whisper_pred.txt", "a", encoding="utf-8") as f:
+            os.makedirs("tests/latency", exist_ok=True)
+            with open("tests/latency/whisper_pred.txt", "a", encoding="utf-8") as f:
                 f.write(" " + pred_text)
 
         yield (pred_text, language_code)

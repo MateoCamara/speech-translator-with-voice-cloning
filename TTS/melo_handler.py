@@ -1,15 +1,12 @@
-import os
 import time
 import logging
 
-# import wandb
 import torch
 import numpy as np
 import librosa
 from melo.api import TTS
 from baseHandler import BaseHandler
 from rich.console import Console
-from debug_configuration import DEBUG_LOGGING
 
 logger = logging.getLogger(__name__)
 console = Console()
@@ -38,7 +35,7 @@ class MeloTTSHandler(BaseHandler):
     def setup(
         self,
         should_listen,
-        device="mps",
+        device="auto",
         language="en",
         speaker_to_id="en",
         gen_kwargs={},  # Unused
@@ -83,11 +80,7 @@ class MeloTTSHandler(BaseHandler):
             _ = time.time() - start  # Required for stability
 
         try:
-            start_time = time.time()
             audio_chunk = self.model.tts_to_file(llm_sentence, self.speaker_id, quiet=True)
-            latency = time.time() - start_time
-            # if DEBUG_LOGGING:
-            #     wandb.log({"Melo_latency": latency})
         except (AssertionError, RuntimeError) as e:
             logger.error(f"Error in MeloTTSHandler: {e}")
             audio_chunk = np.array([])
