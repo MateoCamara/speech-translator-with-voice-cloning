@@ -13,7 +13,7 @@
   },
   "whisper_stt_handler": {
     "model_name": "distil-whisper/distil-large-v3",
-    "device": "cuda",
+    "device": "auto",
     "torch_dtype": "float16",
     "gen_max_new_tokens": 444,
     "gen_num_beams": 1,
@@ -22,17 +22,10 @@
     "language": "en"
   },
   "language_model_handler": {
-    "model_name": "meta-llama/Llama-3.2-1B-instruct",
-    "device": "cuda",
-    "torch_dtype": "float16",
-    "user_role": "user in english",
-    "init_chat_role": "translator in spanish",
-    "init_chat_prompt": "You are a translation assistant. Translate exactly what I the user says in english into spanish. Just give the translation, only the translation. Do not add any extra information. If the user says something in spanish, just repeat what the user said.",
-    "gen_max_new_tokens": 444,
-    "gen_min_new_tokens": 0,
-    "gen_temperature": 0,
-    "gen_do_sample": false,
-    "chat_size": 1
+    "model_name": "gpt-4o-mini",
+    "api_base_url": null,
+    "api_key_env": "OPENAI_API_KEY",
+    "target_language": "spanish"
   },
   "melo_tts_handler": {
     "language": "es",

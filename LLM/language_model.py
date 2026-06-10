@@ -1,9 +1,7 @@
-import json
+import os
 import time
 import logging
-import torch
 
-# import wandb
 from openai import OpenAI
 from baseHandler import BaseHandler
 from rich.console import Console
@@ -22,6 +20,9 @@ WHISPER_LANGUAGE_TO_LLM_LANGUAGE = {
     "ko": "korean",
 }
 
+# Reverse lookup: full language name (as used in config) -> Whisper/Melo code.
+LLM_LANGUAGE_TO_CODE = {name: code for code, name in WHISPER_LANGUAGE_TO_LLM_LANGUAGE.items()}
+
 
 class LanguageModelHandler(BaseHandler):
     """
@@ -29,42 +30,35 @@ class LanguageModelHandler(BaseHandler):
     """
 
     def setup(self,
-              model_name="microsoft/Phi-3-mini-4k-instruct",
-              device="cuda",
-              torch_dtype="float16",
-              gen_kwargs={},
-              user_role="user",
-              chat_size=1,
-              init_chat_role=None,
-              init_chat_prompt="You are a helpful AI assistant."):
-        self.device = device
-        self.torch_dtype = getattr(torch, torch_dtype)
-        self.user_role = user_role
-        self.client_openai = OpenAI()
+              model_name="gpt-4o-mini",
+              api_base_url=None,
+              api_key_env="OPENAI_API_KEY",
+              target_language="spanish",
+              gen_kwargs={}):
+        # The LLM backend is an OpenAI-compatible chat API. By default this is
+        # OpenAI's gpt-4o-mini, but setting `api_base_url` (and a matching
+        # `api_key_env`) in config.json points it at any compatible endpoint
+        # (e.g. novita.ai serving LLaMA 3.3) with no code changes.
+        self.model_name = model_name
+        self.target_language = target_language
+        self.language_code = LLM_LANGUAGE_TO_CODE.get(target_language.lower(), "es")
+        self.client_openai = OpenAI(base_url=api_base_url, api_key=os.environ.get(api_key_env))
         self.start_time = time.time()
-        # Buffer to accumulate incomplete text from previous iterations
-        self.incomplete_buffer = ""
-        # Counter for consecutive iterations without complete sentence
-        self.incomplete_count = 0
         # History of last 5 complete sentences for context (background only)
         self.complete_history = []
 
 
     def process(self, prompt):
         """
-        Processes input text:
-          - If the input is the flush command "__FLUSH__":
-              * If the incomplete buffer contains text, force its translation.
-              * Otherwise, end the pipeline without output.
-          - Otherwise, combine the incomplete buffer with the new input, validate, and either translate or accumulate.
+        Translate the incoming text and yield the result together with the
+        target language code.
         """
         new_input = prompt[0].strip()
         logger.debug("Received new input: %s", new_input)
 
-        language_code = "es"
         translated_text = self.translate_text(new_input)
         self.update_history(translated_text)
-        yield (translated_text, language_code)
+        yield (translated_text, self.language_code)
 
 
     def update_history(self, sentence):
@@ -78,13 +72,13 @@ class LanguageModelHandler(BaseHandler):
 
     def translate_text(self, text_to_translate):
         """
-        Translates the given text to Spanish.
+        Translate the given text from English into the configured target language.
 
         IMPORTANT:
          - The background context (previous complete sentences) is provided only as information to help with coherence.
          - Do NOT include the context text in the actual text to translate.
          - Follow the rules:
-              * If the text is already in Spanish, return it as is.
+              * If the text is already in the target language, return it as is.
               * Translate any numbers or special characters into words (e.g., "4x4" → "four by four").
               * Spell out acronyms (e.g., "USA" → "U S A").
               * Consider that pronunciation errors may occur (e.g., "yawn" may sound like "yarn" or "young").
@@ -93,6 +87,7 @@ class LanguageModelHandler(BaseHandler):
         Edge-cases considered:
          - Ensure that context is only used to understand the subject and is not part of the translation.
         """
+        target = self.target_language.capitalize()
         # Build background context (only for understanding)
         context = ""
         if self.complete_history:
@@ -101,39 +96,33 @@ class LanguageModelHandler(BaseHandler):
         translation_prompt = (
             f"""
             {context}
-            You are an expert translator from English to Spanish.
+            You are an expert translator from English to {target}.
             IMPORTANT:
             - Translate ONLY the text provided after this instruction.
             - Do NOT include any of the context text in your translation.
             - Do not add any commentary or extra text; output only the translation.
-            - If the text is already in Spanish, return it as is.
+            - If the text is already in {target}, return it as is.
             - Convert digits and special characters to words (e.g., "4x4" → "four by four", "3D" → "three dimensional").
             - Spell out acronyms (e.g., "USA" → "U S A").
             - Handle any pronunciation errors appropriately without adding information.
 
             Here is the text in English to translate: '{text_to_translate}'
 
-            Translate it to Spanish:
+            Translate it to {target}:
             """
         )
         logger.debug("Translation prompt: %s", translation_prompt)
         try:
-            start_time = time.time()
             response = self.client_openai.chat.completions.create(
-                model='gpt-4o-mini',
+                model=self.model_name,
                 messages=[{'role': 'user', 'content': translation_prompt}]
             )
             translated_text = response.choices[0].message.content.strip()
             logger.debug("Translated text: %s", translated_text)
-            end_time = time.time()
-            latency = end_time - start_time
             if DEBUG_LOGGING:
-                # wandb.log({"LLM_translation_latency": latency})
-
-                with open("./tests/latency/translation.txt", "a", encoding="utf-8") as archivo:
-                    archivo.write(" " + translated_text)
-
-
+                os.makedirs("tests/latency", exist_ok=True)
+                with open("tests/latency/translation.txt", "a", encoding="utf-8") as f:
+                    f.write(" " + translated_text)
             return translated_text
         except Exception as e:
             logger.error("Error during translation: %s", str(e))
