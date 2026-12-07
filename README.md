@@ -176,6 +176,22 @@ This project is licensed under the **Apache License 2.0** (see `LICENSE`). It is
 
 ## Citations
 
+If you use this system, please cite:
+
+```bibtex
+@inproceedings{camara2025opensource,
+  title={Open-Source System for Multilingual Translation and Cloned Speech Synthesis},
+  author={C{\'a}mara, Mateo and Guti{\'e}rrez, Juan and Daza, Mar{\'i}a Pilar and Blanco, Jos{\'e} Luis},
+  booktitle={Proceedings of the 11th Convention of the European Acoustics Association, Forum Acusticum / EuroNoise 2025},
+  publisher={European Acoustics Association},
+  pages={2129--2136},
+  year={2025},
+  doi={10.61782/fa.2025.0659}
+}
+```
+
+Paper page with audio examples: <https://mateocamara.github.io/s2s/>.
+
 The code is based on the fantastic repo [speech-to-speech](https://github.com/huggingface/speech-to-speech) by Hugging Face!
 
 ### Silero VAD
